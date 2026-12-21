@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
 
-    database_url: str = "postgresql+asyncpg://wicketiq:wicketiq@localhost:5432/wicketiq"
-    database_sync_url: str = "postgresql+psycopg2://wicketiq:wicketiq@localhost:5432/wicketiq"
+    database_url: str = "sqlite+aiosqlite:///./wicketiq.db"
+    database_sync_url: str = "sqlite:///./wicketiq.db"
 
     redis_url: str = "redis://localhost:6379/0"
     celery_broker_url: str = "redis://localhost:6379/1"
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
