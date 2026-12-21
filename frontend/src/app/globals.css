@@ -9,24 +9,48 @@
 body {
   background-color: #050911;
   background-image:
-    radial-gradient(circle at 15% 10%, rgba(0, 255, 135, 0.08), transparent 35%),
-    radial-gradient(circle at 85% 20%, rgba(0, 229, 255, 0.07), transparent 40%);
+    radial-gradient(circle at 12% 8%, rgba(0, 255, 135, 0.11), transparent 38%),
+    radial-gradient(circle at 88% 15%, rgba(0, 229, 255, 0.09), transparent 42%),
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
   color: #f1f5f9;
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
 }
 
 .glass-card {
-  background: rgba(13, 20, 36, 0.72);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(145deg, rgba(14, 23, 42, 0.8), rgba(7, 12, 24, 0.72));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
 }
 
 .neon-border {
   border: 1px solid rgba(0, 255, 135, 0.35);
-  box-shadow: 0 0 20px rgba(0, 255, 135, 0.1);
+  box-shadow:
+    0 0 28px rgba(0, 255, 135, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@keyframes stadiumSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.shimmer-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 135, 0.07), transparent);
+  animation: stadiumSweep 6s ease-in-out infinite;
+  pointer-events: none;
 }
 
 ::-webkit-scrollbar {

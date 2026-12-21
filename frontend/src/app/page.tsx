@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   BarChart3,
   Bot,
   Brain,
+  Flame,
   LogOut,
   MessageSquare,
   Play,
@@ -21,7 +22,7 @@ import { CricketIntelligencePanel } from "@/features/CricketIntelligencePanel";
 import { FanVersePanel } from "@/features/FanVersePanel";
 import { MomentFinderPanel } from "@/features/MomentFinderPanel";
 import { PredictionLabPanel } from "@/features/PredictionLabPanel";
-import { useMatchSocket } from "@/hooks/useMatchSocket";
+import { type TelemetryPayload, useMatchSocket } from "@/hooks/useMatchSocket";
 import { api } from "@/services/api";
 import type {
   BallEvent,
@@ -37,6 +38,13 @@ import type {
 
 type TabId = "live" | "intelligence" | "predict" | "chat" | "ask" | "moments";
 
+interface FlashEvent {
+  id: number;
+  label: string;
+  sub: string;
+  kind: "wicket" | "six" | "four";
+}
+
 export default function WicketIQPage() {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [activeMatchId, setActiveMatchId] = useState<string>("demo");
@@ -47,6 +55,7 @@ export default function WicketIQPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [myPredictions, setMyPredictions] = useState<PredictionRecord[]>([]);
   const [moments, setMoments] = useState<MomentsData | null>(null);
+  const [flashEvent, setFlashEvent] = useState<FlashEvent | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabId>("live");
   const [loading, setLoading] = useState(true);
@@ -132,12 +141,42 @@ export default function WicketIQPage() {
     void loadMatchData(activeMatchId);
   }, [activeMatchId, loadMatchData]);
 
+  const triggerFlash = useCallback((ev: FlashEvent) => {
+    setFlashEvent(ev);
+    setTimeout(() => {
+      setFlashEvent((cur) => (cur?.id === ev.id ? null : cur));
+    }, 2400);
+  }, []);
+
   const handleLiveBall = useCallback(
     (ball: BallEvent) => {
       setBalls((prev) => {
         if (prev.some((b) => b.seq === ball.seq)) return prev;
         return [ball, ...prev].slice(0, 50);
       });
+
+      if (ball.is_wicket) {
+        triggerFlash({
+          id: ball.seq,
+          label: "WICKET!",
+          sub: `${ball.batter} (${ball.wicket_type ?? "out"}) — ${ball.bowler} strikes!`,
+          kind: "wicket",
+        });
+      } else if (ball.batter_runs === 6) {
+        triggerFlash({
+          id: ball.seq,
+          label: "MAXIMUM SIX!",
+          sub: `${ball.batter} launches ${ball.bowler} over the ropes!`,
+          kind: "six",
+        });
+      } else if (ball.batter_runs === 4) {
+        triggerFlash({
+          id: ball.seq,
+          label: "CRISP FOUR!",
+          sub: `${ball.batter} finds the boundary off ${ball.bowler}!`,
+          kind: "four",
+        });
+      }
 
       if (ball.scoreboard) {
         const sb = ball.scoreboard;
@@ -186,16 +225,8 @@ export default function WicketIQPage() {
           body: `${ball.bowler} strikes (${ball.wicket_type ?? "out"})`,
         });
       }
-
-      // Refresh ML & analytics periodically on boundaries/wickets/over end
-      if (ball.is_wicket || ball.batter_runs >= 4 || ball.ball_number === 6) {
-        void api.getMLPredictions(ball.match_id).then(setMlPred).catch(() => {});
-        void api.getLeaderboard(ball.match_id).then(setLeaderboard).catch(() => {});
-        void api.getIntelligence(ball.match_id).then(setIntelligence).catch(() => {});
-        void api.getMoments(ball.match_id).then(setMoments).catch(() => {});
-      }
     },
-    []
+    [triggerFlash]
   );
 
   const handleLiveChat = useCallback((msg: ChatMessage) => {
@@ -203,6 +234,12 @@ export default function WicketIQPage() {
       if (prev.some((m) => m.id === msg.id)) return prev;
       return [...prev, msg];
     });
+  }, []);
+
+  const handleTelemetry = useCallback((telemetry: TelemetryPayload) => {
+    setMlPred(telemetry.ml);
+    setLeaderboard(telemetry.leaderboard);
+    setMoments(telemetry.moments);
   }, []);
 
   const currentMatch =
@@ -213,7 +250,8 @@ export default function WicketIQPage() {
     activeMatchId,
     initialSeq,
     handleLiveBall,
-    handleLiveChat
+    handleLiveChat,
+    handleTelemetry
   );
 
   const activeInnings = currentMatch?.innings.find(
@@ -253,15 +291,26 @@ export default function WicketIQPage() {
     { id: "moments", label: "Moments", icon: <Zap className="h-4 w-4" /> },
   ];
 
+  const handleTabChange = (tabId: TabId) => {
+    setActiveTab(tabId);
+    if (tabId === "intelligence") {
+      void api.getIntelligence(activeMatchId).then(setIntelligence).catch(() => {});
+    }
+  };
+
   return (
     <div className="min-h-screen pb-14">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050911]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00FF87]/15 text-[#00FF87] neon-border">
+            <motion.div
+              animate={{ rotate: [0, 6, -6, 0] }}
+              transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00FF87]/15 text-[#00FF87] neon-border"
+            >
               <Zap className="h-5 w-5" />
-            </div>
+            </motion.div>
             <div>
               <h1 className="text-lg font-extrabold tracking-tight text-white">
                 WICKET<span className="text-[#00FF87]">IQ</span>
@@ -277,7 +326,7 @@ export default function WicketIQPage() {
             <span
               className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                 connectionState === "live"
-                  ? "bg-[#00FF87]/15 text-[#00FF87]"
+                  ? "bg-[#00FF87]/15 text-[#00FF87] shadow-[0_0_12px_rgba(0,255,135,0.25)]"
                   : connectionState === "offline"
                   ? "bg-rose-500/20 text-rose-300"
                   : "bg-amber-500/20 text-amber-300"
@@ -309,13 +358,14 @@ export default function WicketIQPage() {
 
             {/* Admin Simulate Button */}
             {user?.role === "admin" && (
-              <button
+              <motion.button
+                whileTap={{ scale: 0.94 }}
                 type="button"
                 onClick={handleAdminSimulate}
                 className="flex items-center gap-1 rounded-xl bg-[#00E5FF] px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-cyan-300"
               >
                 <Play className="h-3.5 w-3.5" /> Simulate Ball
-              </button>
+              </motion.button>
             )}
 
             {/* Auth Button */}
@@ -336,13 +386,15 @@ export default function WicketIQPage() {
                 </button>
               </div>
             ) : (
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.95 }}
                 type="button"
                 onClick={() => setAuthOpen(true)}
                 className="rounded-xl bg-[#00FF87] px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-[#00e67a]"
               >
                 Sign In / Join
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
@@ -358,20 +410,52 @@ export default function WicketIQPage() {
           </div>
         )}
 
+        {/* Broadcast Event Flash Banner (WICKET / SIX / FOUR) */}
+        <AnimatePresence>
+          {flashEvent && (
+            <motion.div
+              key={flashEvent.id}
+              initial={{ opacity: 0, scale: 0.92, y: -12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -8 }}
+              transition={{ type: "spring", stiffness: 380, damping: 24 }}
+              className={`flex items-center justify-between rounded-2xl border px-5 py-3 shadow-2xl ${
+                flashEvent.kind === "wicket"
+                  ? "border-rose-400/60 bg-gradient-to-r from-rose-600/30 to-rose-900/30 text-rose-100"
+                  : flashEvent.kind === "six"
+                  ? "border-[#00FF87]/70 bg-gradient-to-r from-[#00FF87]/25 to-emerald-900/30 text-white"
+                  : "border-[#00E5FF]/60 bg-gradient-to-r from-[#00E5FF]/20 to-cyan-900/30 text-white"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <Flame className="h-5 w-5 animate-bounce text-[#00FF87]" />
+                <div>
+                  <span className="mr-2 font-mono text-sm font-black tracking-wider">
+                    {flashEvent.label}
+                  </span>
+                  <span className="text-xs opacity-90">{flashEvent.sub}</span>
+                </div>
+              </div>
+              <span className="font-mono text-[11px] opacity-70">LIVE HUD</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Hero Live Scoreboard */}
         {loading && !currentMatch ? (
           <div className="glass-card h-44 animate-pulse rounded-3xl p-6" />
         ) : currentMatch ? (
           <motion.section
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             aria-label="Live match scoreboard"
-            className="glass-card neon-border relative overflow-hidden rounded-3xl p-5 sm:p-6"
+            className="glass-card neon-border shimmer-sweep relative overflow-hidden rounded-3xl p-5 sm:p-6"
           >
             <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
               <div>
-                <div className="mb-1 flex items-center gap-2 text-xs text-slate-400">
-                  <span className="rounded bg-[#00FF87]/15 px-2 py-0.5 font-semibold text-[#00FF87]">
+                <div className="mb-1.5 flex items-center gap-2 text-xs text-slate-400">
+                  <span className="flex items-center gap-1.5 rounded-full bg-[#00FF87]/15 px-2.5 py-0.5 font-semibold text-[#00FF87]">
+                    <span className="h-1.5 w-1.5 animate-ping rounded-full bg-[#00FF87]" />
                     INNINGS {currentMatch.current_innings}
                   </span>
                   <span>{currentMatch.venue}</span>
@@ -392,9 +476,15 @@ export default function WicketIQPage() {
 
               <div className="flex items-baseline gap-4">
                 <div className="text-right">
-                  <div className="font-mono text-4xl font-black tracking-tight text-white sm:text-5xl">
+                  <motion.div
+                    key={`${activeInnings?.runs}-${activeInnings?.wickets}`}
+                    initial={{ scale: 1.12, color: "#00FF87" }}
+                    animate={{ scale: 1, color: "#ffffff" }}
+                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                    className="font-mono text-4xl font-black tracking-tight sm:text-5xl"
+                  >
                     {activeInnings ? `${activeInnings.runs}/${activeInnings.wickets}` : "0/0"}
-                  </div>
+                  </motion.div>
                   <div className="mt-1 flex items-center justify-end gap-3 font-mono text-xs text-slate-300">
                     <span>Overs: {activeInnings?.overs ?? "0.0"}</span>
                     <span className="text-[#00FF87]">
@@ -405,58 +495,74 @@ export default function WicketIQPage() {
               </div>
             </div>
 
-            {/* Recent 6 Balls Strip */}
+            {/* Recent Balls Strip */}
             <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
               <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Recent Balls:
               </span>
-              {balls.slice(0, 8).map((b) => (
-                <span
-                  key={b.seq}
-                  className={`flex h-7 min-w-7 items-center justify-center rounded-full px-2 font-mono text-xs font-bold ${
-                    b.is_wicket
-                      ? "bg-rose-500 text-white"
-                      : b.batter_runs === 6
-                      ? "bg-[#00FF87] text-slate-950"
-                      : b.batter_runs === 4
-                      ? "bg-[#00E5FF] text-slate-950"
-                      : "bg-slate-800 text-slate-200"
-                  }`}
-                >
-                  {b.is_wicket
-                    ? "W"
-                    : b.extra_type
-                    ? `${b.total_runs}${b.extra_type[0].toUpperCase()}`
-                    : b.total_runs}
-                </span>
-              ))}
+              <AnimatePresence initial={false}>
+                {balls.slice(0, 8).map((b) => (
+                  <motion.span
+                    key={b.seq}
+                    layout
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 22 }}
+                    className={`flex h-7 min-w-7 items-center justify-center rounded-full px-2 font-mono text-xs font-bold ${
+                      b.is_wicket
+                        ? "bg-rose-500 text-white shadow-[0_0_10px_rgba(244,63,94,0.5)]"
+                        : b.batter_runs === 6
+                        ? "bg-[#00FF87] text-slate-950 shadow-[0_0_10px_rgba(0,255,135,0.5)]"
+                        : b.batter_runs === 4
+                        ? "bg-[#00E5FF] text-slate-950 shadow-[0_0_10px_rgba(0,229,255,0.4)]"
+                        : "bg-slate-800 text-slate-200"
+                    }`}
+                  >
+                    {b.is_wicket
+                      ? "W"
+                      : b.extra_type
+                      ? `${b.total_runs}${b.extra_type[0].toUpperCase()}`
+                      : b.total_runs}
+                  </motion.span>
+                ))}
+              </AnimatePresence>
             </div>
           </motion.section>
         ) : null}
 
-        {/* Module Navigation Tabs */}
+        {/* Gliding Module Navigation Tabs */}
         <nav
           role="tablist"
           aria-label="WicketIQ Modules"
           className="flex gap-2 overflow-x-auto pb-1"
         >
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                activeTab === tab.id
-                  ? "bg-[#00FF87] text-slate-950 shadow-[0_0_16px_rgba(0,255,135,0.3)]"
-                  : "glass-card text-slate-300 hover:text-white"
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={isActive}
+                type="button"
+                onClick={() => handleTabChange(tab.id)}
+                className={`relative flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                  isActive ? "text-slate-950" : "glass-card text-slate-300 hover:text-white"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="activeTabPill"
+                    transition={{ type: "spring", stiffness: 380, damping: 28 }}
+                    className="absolute inset-0 rounded-xl bg-[#00FF87] shadow-[0_0_18px_rgba(0,255,135,0.35)]"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2">
+                  {tab.icon}
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
         </nav>
 
         {/* Active Module Content */}
@@ -467,44 +573,48 @@ export default function WicketIQPage() {
                 Waiting for the first delivery of this match...
               </div>
             ) : (
-              balls.map((b) => (
-                <motion.div
-                  key={b.seq}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="glass-card flex items-start justify-between gap-4 rounded-2xl p-4"
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-black ${
-                        b.is_wicket
-                          ? "bg-rose-500 text-white"
-                          : b.batter_runs === 6
-                          ? "bg-[#00FF87] text-slate-950"
-                          : b.batter_runs === 4
-                          ? "bg-[#00E5FF] text-slate-950"
-                          : "bg-slate-800 text-slate-200"
-                      }`}
-                    >
-                      {b.is_wicket ? "W" : b.total_runs}
-                    </span>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-bold text-[#00FF87]">
-                          Ov {b.over_number}.{b.ball_number}
-                        </span>
-                        <span className="font-semibold text-white">
-                          {b.bowler} to {b.batter}
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-500">
-                          seq #{b.seq}
-                        </span>
+              <AnimatePresence initial={false}>
+                {balls.map((b) => (
+                  <motion.div
+                    key={b.seq}
+                    layout
+                    initial={{ opacity: 0, y: -14, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 340, damping: 26 }}
+                    className="glass-card flex items-start justify-between gap-4 rounded-2xl p-4 hover:border-white/20"
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-black ${
+                          b.is_wicket
+                            ? "bg-rose-500 text-white"
+                            : b.batter_runs === 6
+                            ? "bg-[#00FF87] text-slate-950"
+                            : b.batter_runs === 4
+                            ? "bg-[#00E5FF] text-slate-950"
+                            : "bg-slate-800 text-slate-200"
+                        }`}
+                      >
+                        {b.is_wicket ? "W" : b.total_runs}
+                      </span>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-mono font-bold text-[#00FF87]">
+                            Ov {b.over_number}.{b.ball_number}
+                          </span>
+                          <span className="font-semibold text-white">
+                            {b.bowler} to {b.batter}
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            seq #{b.seq}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-slate-200">{b.commentary}</p>
                       </div>
-                      <p className="mt-1 text-sm text-slate-200">{b.commentary}</p>
                     </div>
-                  </div>
-                </motion.div>
-              ))
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             )}
           </section>
         )}

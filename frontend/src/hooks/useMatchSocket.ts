@@ -2,25 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { WS_BASE } from "@/services/api";
-import type { BallEvent, ChatMessage } from "@/types/wicketiq";
+import type {
+  BallEvent,
+  ChatMessage,
+  LeaderboardEntry,
+  MLPrediction,
+  MomentsData,
+} from "@/types/wicketiq";
 
 export type ConnectionState = "connecting" | "live" | "reconnecting" | "offline";
+
+export interface TelemetryPayload {
+  ml: MLPrediction;
+  leaderboard: LeaderboardEntry[];
+  moments: MomentsData;
+}
 
 export function useMatchSocket(
   matchId: string,
   initialSeq: number,
   onBall: (ball: BallEvent) => void,
-  onChat: (msg: ChatMessage) => void
+  onChat: (msg: ChatMessage) => void,
+  onTelemetry?: (telemetry: TelemetryPayload) => void
 ) {
   const [status, setStatus] = useState<ConnectionState>("connecting");
   const lastSeqRef = useRef<number>(initialSeq);
   const onBallRef = useRef(onBall);
   const onChatRef = useRef(onChat);
+  const onTelemetryRef = useRef(onTelemetry);
 
   useEffect(() => {
     onBallRef.current = onBall;
     onChatRef.current = onChat;
-  }, [onBall, onChat]);
+    onTelemetryRef.current = onTelemetry;
+  }, [onBall, onChat, onTelemetry]);
 
   useEffect(() => {
     lastSeqRef.current = initialSeq;
@@ -61,6 +76,12 @@ export function useMatchSocket(
             }
           } else if (data.type === "chat" && data.message) {
             onChatRef.current(data.message as ChatMessage);
+          } else if (data.type === "telemetry" && onTelemetryRef.current) {
+            onTelemetryRef.current({
+              ml: data.ml,
+              leaderboard: data.leaderboard,
+              moments: data.moments,
+            });
           }
         } catch {
           // ignore malformed frames

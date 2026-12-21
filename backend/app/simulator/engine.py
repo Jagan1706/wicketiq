@@ -27,7 +27,8 @@ from app.services.ai_service import (
     build_innings_highlights,
     gather_verified_match_facts,
 )
-from app.services.prediction_service import score_completed_over
+from app.services.prediction_service import get_leaderboard, score_completed_over
+from app.ml.predictor import ml_engine
 from app.services.realtime_bus import realtime_bus
 from app.services.score_engine import calc_run_rate, format_overs
 from app.websocket.hub import match_channel
@@ -523,7 +524,121 @@ async def simulate_next_ball(db: AsyncSession, match_id: str) -> dict[str, Any]:
         # Async non-blocking AI commentary enrichment
         asyncio.create_task(_enrich_ball_commentary_async(match_id, ball.id, ball_dict))
 
+        # Single-compute telemetry fan-out (eliminates client REST thundering herd)
+        if is_wicket or batter_runs >= 4 or (is_legal and innings.legal_balls % 6 == 0):
+            asyncio.create_task(_publish_telemetry_async(match_id))
+
         return event_payload
+
+
+async def _publish_telemetry_async(match_id: str) -> None:
+    """Compute ML predictions, leaderboard, and moments once and fan out via WebSocket."""
+    try:
+        async with AsyncSessionLocal() as db:
+            match = await db.get(Match, match_id)
+            if match is None:
+                return
+            innings = (
+                await db.execute(
+                    select(Innings).where(
+                        Innings.match_id == match_id,
+                        Innings.innings_number == match.current_innings,
+                    )
+                )
+            ).scalar_one_or_none()
+            recent_balls = (
+                await db.execute(
+                    select(Ball)
+                    .where(
+                        Ball.match_id == match_id,
+                        Ball.innings_number == match.current_innings,
+                    )
+                    .order_by(Ball.seq.desc())
+                    .limit(12)
+                )
+            ).scalars().all()
+            ml_data = ml_engine.predict(
+                batting_team=match.batting_team,
+                bowling_team=match.bowling_team,
+                runs=innings.runs if innings else 0,
+                wickets=innings.wickets if innings else 0,
+                legal_balls=innings.legal_balls if innings else 0,
+                overs_limit=match.overs_limit,
+                target_runs=match.target_runs,
+                recent_12_runs=sum(b.total_runs for b in recent_balls),
+                recent_12_wickets=sum(1 for b in recent_balls if b.is_wicket),
+            )
+            lb_data = await get_leaderboard(db, match_id)
+            events = (
+                await db.execute(
+                    select(MatchEvent)
+                    .where(MatchEvent.match_id == match_id)
+                    .order_by(MatchEvent.seq.desc())
+                    .limit(30)
+                )
+            ).scalars().all()
+            highlights = (
+                await db.execute(
+                    select(Highlight)
+                    .where(Highlight.match_id == match_id)
+                    .order_by(Highlight.id.desc())
+                    .limit(12)
+                )
+            ).scalars().all()
+            notifications = (
+                await db.execute(
+                    select(Notification)
+                    .where(Notification.match_id == match_id)
+                    .order_by(Notification.id.desc())
+                    .limit(15)
+                )
+            ).scalars().all()
+
+            await realtime_bus.publish(
+                match_channel(match_id),
+                {
+                    "type": "telemetry",
+                    "match_id": match_id,
+                    "ml": ml_data,
+                    "leaderboard": lb_data,
+                    "moments": {
+                        "events": [
+                            {
+                                "id": e.id,
+                                "seq": e.seq,
+                                "event_type": e.event_type,
+                                "title": e.title,
+                                "description": e.description,
+                                "created_at": e.created_at.isoformat(),
+                            }
+                            for e in events
+                        ],
+                        "highlights": [
+                            {
+                                "id": h.id,
+                                "innings_number": h.innings_number,
+                                "seq": h.seq,
+                                "category": h.category,
+                                "headline": h.headline,
+                                "summary": h.summary,
+                            }
+                            for h in highlights
+                        ],
+                        "notifications": [
+                            {
+                                "id": n.id,
+                                "type": n.notif_type,
+                                "title": n.title,
+                                "body": n.body,
+                                "created_at": n.created_at.isoformat(),
+                            }
+                            for n in notifications
+                        ],
+                    },
+                },
+            )
+    except Exception as exc:
+        logger.warning("telemetry_fanout_error", match_id=match_id, error=str(exc))
 
 
 async def _enrich_ball_commentary_async(

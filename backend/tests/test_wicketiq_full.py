@@ -231,6 +231,8 @@ def test_websocket_replay_and_50_concurrent_clients() -> None:
 
             for ws in connections:
                 msg = ws.receive_json()
+                while msg.get("type") != "ball":
+                    msg = ws.receive_json()
                 assert msg["type"] == "ball"
                 assert msg["seq"] == expected_seq
 

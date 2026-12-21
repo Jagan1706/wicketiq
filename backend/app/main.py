@@ -131,6 +131,18 @@ app.include_router(matches_router)
 app.include_router(engagement_router)
 
 
+@app.get("/", tags=["health"])
+async def root() -> dict[str, str]:
+    """Return service overview and useful links."""
+    return {
+        "service": "WicketIQ API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+        "matches": "/api/matches",
+    }
+
+
 @app.get("/api/health", tags=["health"])
 async def health_check() -> dict[str, str]:
     """Return service health status."""
