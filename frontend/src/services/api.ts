@@ -10,11 +10,30 @@ import type {
   User,
 } from "@/types/wicketiq";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+function resolveApiBase(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/^["']|["']$/g, "").trim();
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
+    return envUrl;
+  }
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".up.railway.app")) {
+    return "https://wicketiq-backend-production.up.railway.app";
+  }
+  return envUrl || "http://localhost:8000";
+}
 
-export const WS_BASE =
-  process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+function resolveWsBase(): string {
+  const envWs = process.env.NEXT_PUBLIC_WS_URL?.replace(/^["']|["']$/g, "").trim();
+  if (envWs && !envWs.includes("localhost") && !envWs.includes("127.0.0.1")) {
+    return envWs;
+  }
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".up.railway.app")) {
+    return "wss://wicketiq-backend-production.up.railway.app";
+  }
+  return envWs || "ws://localhost:8000";
+}
+
+export const API_BASE = resolveApiBase();
+export const WS_BASE = resolveWsBase();
 
 async function apiFetch<T>(
   path: string,
