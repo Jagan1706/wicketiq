@@ -2,56 +2,95 @@
 
 > *Every ball tells a story. Every decision changes the game.*
 
-WicketIQ is an AI-powered, real-time cricket intelligence and fan engagement platform built with **Next.js (TypeScript, Tailwind CSS, Framer Motion, Recharts)**, **FastAPI**, **SQLAlchemy**, **PostgreSQL / SQLite**, **Redis**, **Celery**, **Scikit-learn**, and **Google Gemini**.
+WicketIQ is an AI-powered, real-time cricket intelligence and fan engagement platform built with **Next.js (TypeScript, Tailwind CSS, Framer Motion, Recharts)**, **FastAPI**, **WebSockets**, **PostgreSQL**, **Redis Pub/Sub**, **Scikit-learn**, and **Google Gemini**.
 
 ---
 
-## Development Progress Checklist
+## Live Deployment
 
-- [x] **Stage 1:** Project setup and environment configuration
-- [x] **Stage 2:** PostgreSQL/SQLAlchemy database models & Alembic configuration
-- [x] **Stage 3:** Authentication, JWT access/refresh tokens, and `fan`/`admin` RBAC
-- [x] **Stage 4:** Cricket match engine and always-live `demo` ball simulator
-- [x] **Stage 5:** Score calculation and persistent sequenced ball feed
-- [x] **Stage 6:** WebSocket hub, exponential backoff reconnect, and missed-ball replay
-- [x] **Stage 7:** Redis Pub/Sub & sliding-window rate limiting (with memory fallback)
-- [x] **Stage 8:** Predict & Win (over-locking, 10/3/0 scoring, leaderboard, achievements)
-- [x] **Stage 9:** FanVerse real-time chat, emoji reactions, rate limit (5/10s), AI moderation (HTTP 422)
-- [x] **Stage 10:** Grounded CricketGPT (`POST /api/matches/{id}/ask`) & async AI commentary
-- [x] **Stage 11:** Scikit-learn ML Prediction Lab (win probability, next-over runs, momentum)
-- [x] **Stage 12:** Cricket Intelligence (wagon wheel, pitch map, batting/bowling analytics)
-- [x] **Stage 13:** Moment Finder timeline, AI innings highlights, and wicket notifications
-- [x] **Stage 14:** Futuristic Next.js PWA frontend (dark + electric green + glassmorphism)
-- [x] **Stage 15:** Full frontend/backend REST & WebSocket integration
-- [x] **Stage 16:** PWA manifest, offline scorecard cache, and Voice Ask
-- [x] **Stage 17:** Automated tests (including 50-client WebSocket fan-out), Docker, CI/CD, and docs
+- **Live Web App (Frontend):** https://wicketiq-frontend-production.up.railway.app/
+- **Live Backend API:** https://wicketiq-backend-production.up.railway.app
+- **Interactive Swagger Docs:** https://wicketiq-backend-production.up.railway.app/docs
+- **Health Check:** https://wicketiq-backend-production.up.railway.app/api/health
+
+---
+
+## Screenshots
+
+### 1. Live Match Centre & AI Win-Probability HUD
+![Live Scoreboard](docs/screenshots/live-scoreboard.png)
+
+### 2. Cricket Intelligence (Wagon Wheel, Pitch Map & Over Progression)
+![Cricket Intelligence](docs/screenshots/intelligence.png)
+
+### 3. AI Prediction Lab (Scikit-learn) & Predict & Win
+![AI Prediction Lab](docs/screenshots/predict-ml.png)
+
+### 4. CricketGPT — Grounded Match Q&A
+![CricketGPT](docs/screenshots/cricketgpt.png)
+
+---
+
+## Demo Data & Quick Testing
+
+### Demo Accounts
+- **Admin:** `admin@wicketiq.ai` / `admin123` *(unlocks the **Simulate Ball** button in the navbar & `POST /api/matches/{id}/simulate`)*
+- **Fan:** Sign up directly in the UI via **Sign In / Join**
+
+### Sample Live API Calls (PowerShell)
+```powershell
+# 1. Health Check
+Invoke-RestMethod https://wicketiq-backend-production.up.railway.app/api/health
+# Output: @{status=ok}
+
+# 2. Live Matches & Scoreboard
+Invoke-RestMethod https://wicketiq-backend-production.up.railway.app/api/matches
+
+# 3. Ball-by-ball feed since sequence 0
+Invoke-RestMethod "https://wicketiq-backend-production.up.railway.app/api/matches/demo/balls?since=0"
+
+# 4. Ask CricketGPT (strictly grounded in live DB stats)
+Invoke-RestMethod -Method Post `
+  -Uri https://wicketiq-backend-production.up.railway.app/api/matches/demo/ask `
+  -ContentType "application/json" `
+  -Body '{"question":"Who is the top scorer?"}'
+```
+
+---
+
+## Architecture & Key Engineering Highlights
+- **Sub-Second WebSocket Hub (`/ws?matchId=demo&since=<seq>`):** Subscribes a per-connection buffer queue *before* reading missed balls from the database, replays every missed delivery in ascending `seq` order, deduplicates the buffer, and streams live events with exponential-backoff reconnect on the client.
+- **Single-Compute Telemetry Fan-Out:** Scikit-learn win probability, leaderboard standings, and Moment Finder updates are computed once on the server and pushed over WebSocket `telemetry` frames—eliminating client REST polling storms.
+- **Zero-Hallucination CricketGPT:** Computes exact statistics via SQLAlchemy queries before prompting Gemini (`google-genai`), with a deterministic grounded fallback and strict refusal of unsupported questions.
+- **Predict & Win + FanVerse Chat:** Over-locked predictions (`10` exact / `3` adjacent / `0` other), `5 msgs / 10s` sliding-window rate limit (`HTTP 429`), and AI abuse moderation (`HTTP 422`).
+- **PWA & Offline Scorecard:** Service worker + `localStorage` fallback cache + Web Speech API voice queries.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deep dives.
+
+---
+
+## Verified Test Results
+
+- **Backend Pytest (`cd backend; .\.venv\Scripts\pytest.exe -v`):** `4 passed`
+  - Unit tests (overs formatting, run rate, prediction bucket scoring)
+  - API contract, JWT/RBAC (`fan` vs `admin`), prediction locking & duplicates, chat `422` moderation & `429` rate limit, CricketGPT grounding & refusal
+  - **50 concurrent WebSocket clients** receiving a live simulated ball in **< 1 second** + reconnect `since` replay
+- **Frontend Playwright E2E (`cd frontend; npx playwright test`):** `6 passed` across **Desktop Chrome** and **Mobile Chrome (Pixel 7)**
+- **Frontend TypeScript & Build (`npx tsc --noEmit; npm run build`):** `0 errors`
 
 ---
 
 ## Running Locally (Windows PowerShell)
 
-### 1. Backend (FastAPI + Always-Live Simulator)
+### Backend
 ```powershell
 cd backend
 .\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
 ```
 
-### 2. Frontend (Next.js PWA)
+### Frontend
 ```powershell
 cd frontend
 npm run dev
 ```
-Open `http://localhost:3000`.
-
-### 3. Docker Compose (PostgreSQL + Redis + Celery + Prometheus + Grafana)
-```powershell
-docker-compose up --build
-```
-
----
-
-## Running Tests
-```powershell
-cd backend
-.\.venv\Scripts\pytest.exe -v
-```
+Open http://localhost:3000.
