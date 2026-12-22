@@ -99,7 +99,7 @@ async def lifespan(_app: FastAPI):
         await seed_initial_data(db)
     await realtime_bus.startup()
 
-    sim_task = asyncio.create_task(demo_simulator_loop(interval_seconds=2.8))
+    sim_task = asyncio.create_task(demo_simulator_loop(interval_seconds=15.0))
     try:
         yield
     finally:
