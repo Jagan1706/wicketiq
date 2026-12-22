@@ -38,3 +38,19 @@ flowchart LR
    - *Fix*: Serve `GET /balls` and `GET /matches` from Redis read-through cache, use PgBouncer connection pooling, and queue prediction writes if needed.
 3. **JSON serialization overhead**: Serializing the same ball payload 100,000 times wastes CPU.
    - *Fix*: Pre-serialize the ball JSON string once per match event and broadcast the raw string across sockets.
+
+## 5. Normalized Data Model (13 Tables)
+- **`users`**: `id` (PK), `email` (unique), `name`, `hashed_password`, `role` (`fan` | `admin`), `favorite_team`
+- **`matches`**: `id` (PK), `title`, `team_a`, `team_b`, `overs_limit`, `status`, `current_innings`, `target_runs`
+- **`innings`**: `match_id` (FK), `innings_number`, `runs`, `wickets`, `legal_balls`, `extras`, `UniqueConstraint(match_id, innings_number)`
+- **`balls`**: `id` (PK), `match_id` (FK), `seq` (`UniqueConstraint(match_id, seq)`), `over_number`, `ball_number`, `batter`, `bowler`, `batter_runs`, `extras`, `total_runs`, `is_wicket`, `is_legal`, `shot_angle`, `shot_distance`, `pitch_x`, `pitch_y`, `commentary`
+- **`player_stats`**: `match_id` (FK), `player_name`, `runs_scored`, `balls_faced`, `fours`, `sixes`, `wickets_taken`, `runs_conceded`, `overs_bowled_balls`
+- **`predictions`**: `match_id` (FK), `user_id` (FK), `innings_number`, `over_number`, `bucket`, `points_awarded`, `is_scored`, `UniqueConstraint(match_id, user_id, innings_number, over_number)`
+- **`prediction_scores`**: `match_id` (FK), `user_id` (FK), `total_points`, `exact_hits`, `adjacent_hits`
+- **`chat_messages`**, **`ai_commentary`**, **`match_events`**, **`highlights`**, **`notifications`**, **`achievements`**
+
+## 6. Key Engineering Trade-Offs
+- **Async non-blocking commentary vs. inline LLM calls:** Calling an LLM inline before broadcasting a ball adds 500ms–2s latency. We persist deterministic grounded commentary immediately, broadcast `<10ms`, and enrich asynchronously.
+- **Single-compute WebSocket `telemetry` fan-out vs. client REST polling:** Computing ML predictions/leaderboard once on the server and pushing via WebSocket avoids a 4x REST thundering herd per client on every boundary/wicket.
+- **Redis Pub/Sub with in-memory fallback:** Enables horizontal WebSocket scaling across instances in Docker/Railway when Redis is available, while keeping local dev and CI zero-dependency.
+- **Database unique constraints over application-only locks:** Enforcing `(match_id, seq)` on `balls` and `(match_id, user_id, innings_number, over_number)` on `predictions` at the DB level prevents race-condition duplicates even under concurrent workers.

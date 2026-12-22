@@ -82,6 +82,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DEPLOYMENT.md](docs/D
 
 ## Running Locally (Windows PowerShell)
 
+### 0. Environment Setup
+Copy `.env.example` to `.env` and set your secrets (`SECRET_KEY`, optional `GEMINI_API_KEY`, `DATABASE_URL`, `REDIS_URL`):
+```powershell
+Copy-Item .env.example .env
+```
+
 ### Backend
 ```powershell
 cd backend
@@ -94,3 +100,26 @@ cd frontend
 npm run dev
 ```
 Open http://localhost:3000.
+
+---
+
+## Feature Status
+
+| Module / Requirement | Status | Notes |
+|---|---|---|
+| Auth & Roles (`fan`, `admin`) | Complete | `bcrypt` + JWT, server-enforced RBAC |
+| Live Match Centre & Ball Simulator | Complete | Always-live `demo` match (15s/ball), monotonic `seq` |
+| WebSocket Hub & Reconnect Replay | Complete | `/ws?matchId=demo&since=<seq>`, 50-client test `< 1s` |
+| Redis Pub/Sub Scale-Out | Complete | `redis.asyncio` with automatic in-memory fallback |
+| Predict & Win + Leaderboard | Complete | `0-5`, `6-10`, `11+`, over-locking, 10/3/0 scoring |
+| FanVerse Chat + Moderation | Complete | 5 msgs / 10s rate limit (`429`), abuse filter (`422`) |
+| CricketGPT & AI Commentary | Complete | Grounded in DB stats, async commentary, 3-highlight summary |
+| Scikit-learn ML Prediction Lab | Complete | Win probability, next-over runs, projected total, momentum |
+| Cricket Intelligence & Moment Finder | Complete | Wagon wheel, pitch map, over progression, highlights |
+| PWA, Offline Scorecard & Voice Ask | Complete | Service worker, `localStorage` cache, Web Speech API |
+
+---
+
+## AI Usage Log
+- **AI Coding Assistant (Antigravity):** Used for architecture scaffolding, FastAPI/Next.js implementation, test generation, Railway deployment troubleshooting, and documentation.
+- **Runtime AI (Google Gemini `gemini-2.5-flash` via `google-genai`):** Used for async ball-by-ball commentary, chat moderation, and grounded CricketGPT Q&A (with deterministic Python/SQLAlchemy fallback when `GEMINI_API_KEY` is unset). All match statistics are computed in Python/SQL before prompting; all code and tests were verified locally and in CI.
