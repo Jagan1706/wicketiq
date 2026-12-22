@@ -14,6 +14,7 @@ import {
   Radio,
   User as UserIcon,
   WifiOff,
+  X,
   Zap,
 } from "lucide-react";
 import { AuthModal } from "@/features/AuthModal";
@@ -65,6 +66,7 @@ export default function WicketIQPage() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [showCreasePopup, setShowCreasePopup] = useState(true);
 
   // Register PWA service worker & restore auth/offline cache
   useEffect(() => {
@@ -268,6 +270,17 @@ export default function WicketIQPage() {
   const activeInnings = currentMatch?.innings.find(
     (i) => i.innings_number === currentMatch.current_innings
   );
+
+  const latestBall = balls[0] ?? null;
+  const strikerStat = latestBall
+    ? intelligence?.batting.find((b) => b.name === latestBall.batter)
+    : undefined;
+  const nonStrikerStat = latestBall
+    ? intelligence?.batting.find((b) => b.name === latestBall.non_striker)
+    : undefined;
+  const bowlerStat = latestBall
+    ? intelligence?.bowling.find((bw) => bw.name === latestBall.bowler)
+    : undefined;
 
   const handleAuthSuccess = (newToken: string, newUser: User) => {
     setToken(newToken);
@@ -726,6 +739,71 @@ export default function WicketIQPage() {
         onClose={() => setAuthOpen(false)}
         onSuccess={handleAuthSuccess}
       />
+
+      {/* Dismissible Live Batting & Bowling Pop-up */}
+      <AnimatePresence>
+        {showCreasePopup && latestBall && (
+          <motion.aside
+            initial={{ opacity: 0, y: 24, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 340, damping: 26 }}
+            aria-label="Live batting and bowling details"
+            className="glass-card neon-border fixed bottom-4 right-4 z-20 w-[calc(100vw-2rem)] max-w-xs rounded-2xl p-4 shadow-2xl"
+          >
+            <div className="mb-2.5 flex items-center justify-between border-b border-white/10 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[#00FF87]" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#00FF87]">
+                  On The Crease
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreasePopup(false)}
+                aria-label="Close batting and bowling popup"
+                className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center justify-between rounded-xl bg-slate-900/75 px-3 py-2">
+                <div>
+                  <p className="text-[10px] uppercase text-slate-400">Batting</p>
+                  <p className="font-semibold text-white">
+                    {latestBall.batter} <span className="text-[#00FF87]">*</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400">{latestBall.non_striker}</p>
+                </div>
+                <div className="text-right font-mono">
+                  <p className="font-bold text-[#00FF87]">
+                    {strikerStat ? `${strikerStat.runs} (${strikerStat.balls})` : "—"}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {nonStrikerStat ? `${nonStrikerStat.runs} (${nonStrikerStat.balls})` : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl bg-slate-900/75 px-3 py-2">
+                <div>
+                  <p className="text-[10px] uppercase text-slate-400">Bowling</p>
+                  <p className="font-semibold text-white">{latestBall.bowler}</p>
+                </div>
+                <div className="text-right font-mono">
+                  <p className="font-bold text-[#00E5FF]">
+                    {bowlerStat
+                      ? `${bowlerStat.wickets}-${bowlerStat.runs} (${bowlerStat.overs})`
+                      : `Ov ${latestBall.over_number}.${latestBall.ball_number}`}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
