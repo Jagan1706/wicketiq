@@ -90,6 +90,17 @@ export default function WicketIQPage() {
         // ignore
       }
     }
+
+    const onUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+      setMyPredictions([]);
+      localStorage.removeItem("wicketiq_token");
+      localStorage.removeItem("wicketiq_user");
+      setAuthOpen(true);
+    };
+    window.addEventListener("wicketiq:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("wicketiq:unauthorized", onUnauthorized);
   }, [activeMatchId]);
 
   const loadMatchData = useCallback(

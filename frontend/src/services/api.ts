@@ -34,6 +34,9 @@ async function apiFetch<T>(
     cache: "no-store",
   });
   if (!res.ok) {
+    if (res.status === 401 && token && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("wicketiq:unauthorized"));
+    }
     let detail = `Request failed (${res.status})`;
     try {
       const body = await res.json();
