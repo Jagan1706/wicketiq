@@ -3,6 +3,9 @@
 import {
   Bar,
   BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -124,23 +127,77 @@ export function CricketIntelligencePanel({ data, loading }: Props) {
 
       {/* Over-by-over Run Progression */}
       <div className="glass-card rounded-2xl p-4">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-200">
-          Runs Per Over Progression
-        </h3>
-        <div className="h-52 w-full">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-200">
+            Runs Per Over Progression
+          </h3>
+          {data.over_progression.length > 0 && (
+            <div className="flex items-center gap-2 text-[11px] font-mono">
+              <span className="rounded-lg bg-[#00E5FF]/15 px-2.5 py-0.5 text-[#00E5FF]">
+                Avg:{" "}
+                {(
+                  data.over_progression.reduce((s, o) => s + o.runs, 0) /
+                  data.over_progression.length
+                ).toFixed(1)}{" "}
+                RPO
+              </span>
+              <span className="rounded-lg bg-[#00FF87]/15 px-2.5 py-0.5 text-[#00FF87]">
+                Peak: {Math.max(...data.over_progression.map((o) => o.runs))} runs
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="h-56 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data.over_progression}>
-              <XAxis dataKey="over" stroke="#64748b" fontSize={11} />
-              <YAxis stroke="#64748b" fontSize={11} />
+            <BarChart data={data.over_progression} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <defs>
+                <linearGradient id="overGreenGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#00FF87" stopOpacity={0.95} />
+                  <stop offset="100%" stopColor="#059669" stopOpacity={0.45} />
+                </linearGradient>
+                <linearGradient id="overCyanGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#00E5FF" stopOpacity={0.9} />
+                  <stop offset="100%" stopColor="#0284c7" stopOpacity={0.4} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="over" stroke="#64748b" fontSize={11} tickLine={false} />
+              <YAxis stroke="#64748b" fontSize={11} tickLine={false} axisLine={false} />
               <Tooltip
+                cursor={{ fill: "rgba(255,255,255,0.04)" }}
                 contentStyle={{
-                  backgroundColor: "#0f172a",
-                  borderColor: "rgba(0,255,135,0.3)",
+                  backgroundColor: "#0b1222",
+                  borderColor: "rgba(0,255,135,0.35)",
                   borderRadius: "12px",
                   color: "#fff",
+                  fontSize: "12px",
                 }}
               />
-              <Bar dataKey="runs" fill="#00FF87" radius={[6, 6, 0, 0]} />
+              {data.over_progression.length > 0 && (
+                <ReferenceLine
+                  y={
+                    data.over_progression.reduce((s, o) => s + o.runs, 0) /
+                    data.over_progression.length
+                  }
+                  stroke="#00E5FF"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.6}
+                />
+              )}
+              <Bar dataKey="runs" radius={[8, 8, 2, 2]}>
+                {data.over_progression.map((entry, idx) => (
+                  <Cell
+                    key={`cell-${idx}`}
+                    fill={
+                      entry.runs >= 11
+                        ? "url(#overGreenGrad)"
+                        : entry.runs >= 6
+                        ? "url(#overCyanGrad)"
+                        : "#475569"
+                    }
+                  />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
