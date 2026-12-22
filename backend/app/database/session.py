@@ -12,14 +12,20 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+_db_url = settings.database_url
+if _db_url.startswith("postgres://"):
+    _db_url = _db_url.replace("postgres://", "postgresql+asyncpg://", 1)
+elif _db_url.startswith("postgresql://"):
+    _db_url = _db_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
 _connect_args = (
     {"check_same_thread": False}
-    if settings.database_url.startswith("sqlite")
+    if _db_url.startswith("sqlite")
     else {}
 )
 
 engine = create_async_engine(
-    settings.database_url,
+    _db_url,
     echo=False,
     future=True,
     connect_args=_connect_args,
