@@ -37,6 +37,7 @@ services:
     env_file:
       - .env
     environment:
+      PORT: "8000"
       DATABASE_URL: postgresql+asyncpg://wicketiq:wicketiq@postgres:5432/wicketiq
       DATABASE_SYNC_URL: postgresql+psycopg2://wicketiq:wicketiq@postgres:5432/wicketiq
       REDIS_URL: redis://redis:6379/0
@@ -59,6 +60,7 @@ services:
     env_file:
       - .env
     environment:
+      PORT: "8000"
       DATABASE_URL: postgresql+asyncpg://wicketiq:wicketiq@postgres:5432/wicketiq
       DATABASE_SYNC_URL: postgresql+psycopg2://wicketiq:wicketiq@postgres:5432/wicketiq
       REDIS_URL: redis://redis:6379/0
