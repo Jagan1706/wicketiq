@@ -436,7 +436,21 @@ export default function WicketIQPage() {
                   <span className="text-xs opacity-90">{flashEvent.sub}</span>
                 </div>
               </div>
-              <span className="font-mono text-[11px] opacity-70">LIVE HUD</span>
+              <div className="flex items-center gap-3">
+                <svg viewBox="0 0 80 28" className="hidden h-7 w-20 sm:block" aria-hidden="true">
+                  <motion.path
+                    d="M 4 24 Q 40 -4 76 24"
+                    fill="none"
+                    stroke={flashEvent.kind === "wicket" ? "#fb7185" : "#00FF87"}
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    initial={{ pathLength: 0, opacity: 0.4 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ duration: 0.65, ease: "easeOut" }}
+                  />
+                </svg>
+                <span className="font-mono text-[11px] opacity-70">LIVE HUD</span>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -494,6 +508,41 @@ export default function WicketIQPage() {
                 </div>
               </div>
             </div>
+
+            {/* Live AI Win-Probability HUD Bar */}
+            {mlPred && (
+              <div className="mt-4 border-t border-white/10 pt-3">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-semibold">
+                  <span className="text-[#00FF87]">
+                    {mlPred.batting_team} {mlPred.win_probability[mlPred.batting_team] ?? 50}%
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                    Live AI Win Probability
+                  </span>
+                  <span className="text-[#00E5FF]">
+                    {mlPred.bowling_team} {mlPred.win_probability[mlPred.bowling_team] ?? 50}%
+                  </span>
+                </div>
+                <div className="relative flex h-2 w-full overflow-hidden rounded-full bg-slate-800/90">
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      width: `${mlPred.win_probability[mlPred.batting_team] ?? 50}%`,
+                    }}
+                    transition={{ type: "spring", stiffness: 120, damping: 20 }}
+                    className="h-full bg-gradient-to-r from-[#00FF87] to-emerald-400 shadow-[0_0_12px_rgba(0,255,135,0.6)]"
+                  />
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      width: `${mlPred.win_probability[mlPred.bowling_team] ?? 50}%`,
+                    }}
+                    transition={{ type: "spring", stiffness: 120, damping: 20 }}
+                    className="h-full bg-gradient-to-r from-cyan-400 to-[#00E5FF]"
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Recent Balls Strip */}
             <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
